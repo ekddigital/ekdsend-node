@@ -1,0 +1,55 @@
+{
+    "name": "@ekdsend/node",
+    "version": "1.2.0",
+    "description": "Official Node.js SDK for EKDSend API - Email, SMS, and Voice communications",
+    "main": "dist/index.js",
+    "module": "dist/index.mjs",
+    "types": "dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "require": "./dist/index.js",
+            "import": "./dist/index.mjs"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build": "tsup src/index.ts --format cjs,esm --dts",
+        "test": "vitest",
+        "test:coverage": "vitest --coverage",
+        "lint": "eslint src --ext .ts",
+        "prepublishOnly": "npm run build"
+    },
+    "keywords": [
+        "ekdsend",
+        "email",
+        "sms",
+        "voice",
+        "api",
+        "communications",
+        "transactional-email",
+        "sdk"
+    ],
+    "author": "EKD Digital <dev@ekddigital.com>",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/ekddigital/ekdsend-node.git"
+    },
+    "homepage": "https://es.ekddigital.com/docs/sdks/nodejs",
+    "bugs": {
+        "url": "https://github.com/ekddigital/ekdsend-node/issues"
+    },
+    "engines": {
+        "node": ">=16.0.0"
+    },
+    "devDependencies": {
+        "@types/node": "^20.10.0",
+        "eslint": "^8.55.0",
+        "tsup": "^8.0.1",
+        "typescript": "^5.3.0",
+        "vitest": "^1.0.0"
+    }
+}
