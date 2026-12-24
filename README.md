@@ -1,5 +1,7 @@
 # EKDSend Node.js SDK
 
+![Preview of ekdsend-node](docs/preview.webp)
+
 Official Node.js SDK for the EKDSend API - Email, SMS, and Voice communications.
 
 [![npm version](https://badge.fury.io/js/@ekdsend%2Fnode.svg)](https://www.npmjs.com/package/@ekdsend/node)
