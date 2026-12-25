@@ -15,17 +15,16 @@ import {
   NotFoundError,
 } from "./errors";
 
-const DEFAULT_BASE_URL = "https://es.ekddigital.com/v1";
+const DEFAULT_BASE_URL = "https://es.ekddigital.com/api/v1";
 const DEFAULT_TIMEOUT = 30000;
 const DEFAULT_MAX_RETRIES = 3;
 
 /** API Error Response structure */
 interface ApiErrorResponse {
-  error?: {
-    message?: string;
-    code?: string;
-    details?: Record<string, unknown>;
-  };
+  error?:
+    | string
+    | { message?: string; code?: string; details?: Record<string, unknown> };
+  code?: string;
 }
 
 export class EKDSend {
@@ -116,9 +115,16 @@ export class EKDSend {
         const requestId = response.headers.get("x-request-id") || undefined;
 
         if (!response.ok) {
-          const errorData = (await response
+          const raw = (await response
             .json()
             .catch(() => ({}))) as ApiErrorResponse;
+          // The API answers {"error": {...}} or {"error": "text", "code": "..."}
+          const errorData = {
+            error:
+              typeof raw.error === "string"
+                ? { message: raw.error, code: raw.code, details: undefined }
+                : raw.error,
+          };
 
           if (response.status === 401) {
             throw new AuthenticationError(
@@ -176,7 +182,8 @@ export class EKDSend {
         // Don't retry on validation or auth errors
         if (
           error instanceof ValidationError ||
-          error instanceof AuthenticationError
+          error instanceof AuthenticationError ||
+          error instanceof NotFoundError
         ) {
           throw error;
         }
@@ -196,8 +203,10 @@ export class EKDSend {
           throw error;
         }
 
-        // Retry on network errors with exponential backoff
-        if (attempt < this.config.maxRetries) {
+        // Retry reads only: a repeated POST could send a message twice
+        const transient =
+          !(error instanceof EKDSendError) || error.statusCode >= 500;
+        if (method === "GET" && transient && attempt < this.config.maxRetries) {
           const waitTime = Math.pow(2, attempt) * 1000;
           if (this.config.debug) {
             console.log(

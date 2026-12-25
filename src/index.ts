@@ -25,7 +25,10 @@ export type {
   CreateCallResponse,
   Call,
   CallList,
-  TTSParams,
+  ListEmailsParams,
+  ListSMSParams,
+  ListCallsParams,
+  MessageStatus,
   Attachment,
 } from "./types";
 

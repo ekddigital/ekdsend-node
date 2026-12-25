@@ -17,7 +17,7 @@
     ],
     "scripts": {
         "build": "tsup src/index.ts --format cjs,esm --dts",
-        "test": "vitest",
+        "test": "vitest run",
         "test:coverage": "vitest --coverage",
         "lint": "eslint src --ext .ts",
         "prepublishOnly": "npm run build"

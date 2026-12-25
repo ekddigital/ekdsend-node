@@ -45,7 +45,7 @@ import { EKDSend } from "@ekdsend/node";
 
 const ekdsend = new EKDSend({
   apiKey: "ek_live_xxxxxxxxxxxxx",
-  baseUrl: "https://es.ekddigital.com/v1", // Optional
+  baseUrl: "https://es.ekddigital.com/api/v1", // Optional
   timeout: 30000, // Optional (ms)
   maxRetries: 3, // Optional
   debug: false, // Optional
@@ -53,6 +53,8 @@ const ekdsend = new EKDSend({
 ```
 
 ## Email API
+
+The sender must be a plain address (no display name) on a domain you have verified.
 
 ### Send Email
 
@@ -63,6 +65,7 @@ const email = await ekdsend.emails.send({
   subject: "Order Confirmation",
   html: "<h1>Thank you for your order!</h1>",
   // Optional
+  text: "Thank you for your order!",
   cc: "copy@example.com",
   bcc: "blind@example.com",
   replyTo: "support@yourdomain.com",
@@ -70,92 +73,53 @@ const email = await ekdsend.emails.send({
     {
       filename: "invoice.pdf",
       content: base64EncodedContent,
-      type: "application/pdf",
+      contentType: "application/pdf",
     },
   ],
 });
 ```
 
-### Send with Template
+### Get and List Emails
 
 ```typescript
-const email = await ekdsend.emails.send({
-  from: "hello@yourdomain.com",
-  to: "user@example.com",
-  subject: "Order Confirmation",
-  templateId: "order_confirmation",
-  templateData: {
-    customer_name: "John Doe",
-    order_id: "ORD-12345",
-  },
-});
-```
-
-### List Emails
-
-```typescript
-const emails = await ekdsend.emails.list({
-  limit: 50,
-  status: "delivered",
-});
-
-console.log("Total:", emails.total);
-for (const email of emails.data) {
-  console.log(email.id, email.status);
-}
+const one = await ekdsend.emails.get(email.id);
+const emails = await ekdsend.emails.list({ page: 1, limit: 50, status: "delivered" });
 ```
 
 ## SMS API
 
-### Send SMS
-
 ```typescript
 const sms = await ekdsend.sms.send({
-  from: "+1234567890",
-  to: "+0987654321",
+  to: "+231770000000",
   message: "Your verification code is: 123456",
 });
 
-console.log("SMS sent:", sms.id);
+await ekdsend.sms.get(sms.id);
+await ekdsend.sms.list({ limit: 25, offset: 0 });
 ```
 
-### Schedule SMS
-
-```typescript
-const sms = await ekdsend.sms.send({
-  from: "+1234567890",
-  to: "+0987654321",
-  message: "Reminder: Your appointment is tomorrow at 10 AM",
-  scheduledAt: new Date("2024-01-15T09:00:00Z"),
-});
-```
+Optional on send: `from`, `kind` (`"transactional"` or `"marketing"`), `idempotencyKey`.
 
 ## Voice API
 
-### Make a Call with TTS
-
 ```typescript
 const call = await ekdsend.calls.create({
-  from: "+1234567890",
-  to: "+0987654321",
-  tts: {
-    text: "Hello! This is a reminder about your appointment.",
-    voice: "en-US-Standard-A",
-  },
-  record: true,
+  to: "+231770000000",
+  message: "Hello! This is a reminder about your appointment.",
 });
 
-console.log("Call initiated:", call.id);
+await ekdsend.calls.get(call.id);
+await ekdsend.calls.list({ page: 1, limit: 20 });
+
+// Only works while the call is still queued
+await ekdsend.calls.cancel(call.id);
 ```
 
-### Get Call Recording
+Use `audioUrl` to play a file instead of reading text.
 
-```typescript
-const call = await ekdsend.calls.get("call_123abc");
-if (call.recordingUrl) {
-  console.log("Recording URL:", call.recordingUrl);
-}
-```
+Scheduling, tags, custom headers and call recording are not offered by the API.
+
+Sends are never repeated after a timeout or server error, so a message is not sent twice.
 
 ## Error Handling
 

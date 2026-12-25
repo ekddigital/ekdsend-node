@@ -9,8 +9,38 @@ import type {
   SMS,
   SMSList,
   ListSMSParams,
+  MessageStatus,
 } from "../types";
 import { buildPath } from "../utils";
+
+interface ApiSms {
+  id: string;
+  status: string;
+  from?: string;
+  to: string | string[];
+  message: string;
+  segments: number;
+  error?: string;
+  timestamps?: Record<string, string | undefined>;
+  createdAt?: string;
+  sentAt?: string;
+  deliveredAt?: string;
+}
+
+function toSms(m: ApiSms): SMS {
+  return {
+    id: m.id,
+    status: m.status.toLowerCase() as MessageStatus,
+    from: m.from,
+    to: Array.isArray(m.to) ? m.to[0] : m.to,
+    message: m.message,
+    segments: m.segments,
+    error: m.error,
+    createdAt: (m.timestamps?.created ?? m.createdAt) as string,
+    sentAt: m.timestamps?.sent ?? m.sentAt,
+    deliveredAt: m.timestamps?.delivered ?? m.deliveredAt,
+  };
+}
 
 export class SMSAPI {
   private readonly client: EKDSend;
@@ -25,68 +55,43 @@ export class SMSAPI {
    * @example
    * ```typescript
    * const sms = await ekdsend.sms.send({
-   *   from: '+1234567890',
-   *   to: '+0987654321',
+   *   to: '+231770000000',
    *   message: 'Your verification code is: 123456',
    * });
    * console.log('SMS sent:', sms.id);
    * ```
    */
   async send(params: SendSMSParams): Promise<SendSMSResponse> {
-    const body = {
-      ...params,
-      scheduledAt:
-        params.scheduledAt instanceof Date
-          ? params.scheduledAt.toISOString()
-          : params.scheduledAt,
+    if ("scheduledAt" in params) {
+      throw new Error("Scheduled sending is not supported by the API");
+    }
+
+    const res = await this.client.request<{
+      data: { messageId: string; status: string; segments: number };
+    }>("POST", "/sms", params);
+
+    return {
+      id: res.data.messageId,
+      status: res.data.status.toLowerCase() as MessageStatus,
+      segments: res.data.segments,
     };
-
-    return this.client.request<SendSMSResponse>("POST", "/sms", body);
   }
 
-  /**
-   * Get an SMS message by ID
-   *
-   * @example
-   * ```typescript
-   * const sms = await ekdsend.sms.get('sms_123abc');
-   * console.log('SMS status:', sms.status);
-   * ```
-   */
+  /** Get an SMS message by ID */
   async get(id: string): Promise<SMS> {
-    return this.client.request<SMS>("GET", `/sms/${id}`);
+    const res = await this.client.request<{ data: ApiSms }>(
+      "GET",
+      `/sms/${id}`
+    );
+    return toSms(res.data);
   }
 
-  /**
-   * List SMS messages with optional filters
-   *
-   * @example
-   * ```typescript
-   * const messages = await ekdsend.sms.list({ limit: 50, status: 'delivered' });
-   * console.log('Total delivered:', messages.total);
-   * ```
-   */
+  /** List SMS messages with optional filters */
   async list(params: ListSMSParams = {}): Promise<SMSList> {
-    const path = buildPath("/sms", {
-      limit: params.limit,
-      offset: params.offset,
-      status: params.status,
-      from: params.from,
-      to: params.to,
-    });
-
-    return this.client.request<SMSList>("GET", path);
-  }
-
-  /**
-   * Cancel a scheduled SMS
-   *
-   * @example
-   * ```typescript
-   * await ekdsend.sms.cancel('sms_123abc');
-   * ```
-   */
-  async cancel(id: string): Promise<void> {
-    await this.client.request<void>("DELETE", `/sms/${id}`);
+    const path = buildPath("/sms", { ...params });
+    const res = await this.client.request<{
+      data: { messages: ApiSms[]; pagination: Omit<SMSList, "data"> };
+    }>("GET", path);
+    return { data: res.data.messages.map(toSms), ...res.data.pagination };
   }
 }

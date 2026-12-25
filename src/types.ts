@@ -8,7 +8,7 @@
 export interface EKDSendConfig {
   /** API key (starts with ek_live_ or ek_test_) */
   apiKey: string;
-  /** Base URL for API requests (default: https://es.ekddigital.com/v1) */
+  /** Base URL for API requests (default: https://es.ekddigital.com/api/v1) */
   baseUrl?: string;
   /** Request timeout in milliseconds (default: 30000) */
   timeout?: number;
@@ -27,135 +27,108 @@ export interface Attachment {
   /** Base64-encoded content */
   content: string;
   /** MIME type (e.g., 'application/pdf') */
-  type: string;
+  contentType?: string;
 }
+
+export type MessageStatus =
+  | "queued"
+  | "sending"
+  | "sent"
+  | "delivered"
+  | "failed"
+  | "bounced";
 
 /**
  * Parameters for sending an email
  */
 export interface SendEmailParams {
-  /** Sender email address */
-  from: string;
-  /** Recipient email address */
+  /** Sender: a plain address on a verified domain */
+  from?: string;
+  /** Recipient(s); at most 50 counting cc and bcc */
   to: string | string[];
-  /** Email subject line */
   subject: string;
-  /** HTML content of the email */
   html?: string;
-  /** Plain text content of the email */
   text?: string;
-  /** Template ID to use instead of html/text */
-  templateId?: string;
-  /** Data to populate template variables */
+  /** Name of a built-in template to use instead of html/text */
+  template?: string;
   templateData?: Record<string, unknown>;
-  /** CC recipients */
   cc?: string | string[];
-  /** BCC recipients */
   bcc?: string | string[];
-  /** Reply-To address */
   replyTo?: string;
-  /** File attachments */
   attachments?: Attachment[];
-  /** Custom headers */
-  headers?: Record<string, string>;
-  /** Schedule email for later (ISO 8601 timestamp) */
-  scheduledAt?: string | Date;
-  /** Custom tags for tracking */
-  tags?: string[];
 }
 
-/**
- * Response from sending an email
- */
 export interface SendEmailResponse {
-  /** Unique email ID */
   id: string;
-  /** Current status */
-  status: "queued" | "sending" | "sent" | "delivered" | "failed";
-  /** Timestamp when email was accepted */
+  status: "queued";
   createdAt: string;
 }
 
-/**
- * Email object
- */
 export interface Email {
   id: string;
   from: string;
   to: string[];
   subject: string;
-  status: "queued" | "sending" | "sent" | "delivered" | "failed" | "bounced";
+  status: MessageStatus;
+  html?: string;
+  text?: string;
+  error?: string;
   createdAt: string;
   sentAt?: string;
   deliveredAt?: string;
-  openedAt?: string;
-  clickedAt?: string;
   bouncedAt?: string;
-  metadata?: Record<string, unknown>;
 }
 
-/**
- * Paginated list of emails
- */
 export interface EmailList {
   data: Email[];
   total: number;
+  page: number;
   limit: number;
-  offset: number;
   hasMore: boolean;
+}
+
+export interface ListEmailsParams {
+  page?: number;
+  limit?: number;
+  status?: MessageStatus;
+  from?: string;
+  to?: string;
+  search?: string;
 }
 
 /**
  * Parameters for sending an SMS
  */
 export interface SendSMSParams {
-  /** Sender phone number (E.164 format) */
-  from: string;
   /** Recipient phone number (E.164 format) */
   to: string;
-  /** Message content */
   message: string;
-  /** Schedule SMS for later (ISO 8601 timestamp) */
-  scheduledAt?: string | Date;
-  /** Webhook URL for delivery status updates */
-  webhookUrl?: string;
-  /** Custom metadata */
-  metadata?: Record<string, string>;
+  /** Sender ID or number you own */
+  from?: string;
+  kind?: "transactional" | "marketing";
+  /** Stops a repeat of the same send */
+  idempotencyKey?: string;
 }
 
-/**
- * Response from sending an SMS
- */
 export interface SendSMSResponse {
-  /** Unique SMS ID */
   id: string;
-  /** Current status */
-  status: "queued" | "sending" | "sent" | "delivered" | "failed";
-  /** Number of message segments */
+  status: MessageStatus;
   segments: number;
-  /** Timestamp when SMS was accepted */
-  createdAt: string;
 }
 
-/**
- * SMS object
- */
 export interface SMS {
   id: string;
-  from: string;
+  from?: string;
   to: string;
   message: string;
-  status: "queued" | "sending" | "sent" | "delivered" | "failed";
+  status: MessageStatus;
   segments: number;
+  error?: string;
   createdAt: string;
   sentAt?: string;
   deliveredAt?: string;
-  metadata?: Record<string, string>;
 }
 
-/**
- * Paginated list of SMS messages
- */
 export interface SMSList {
   data: SMS[];
   total: number;
@@ -164,114 +137,60 @@ export interface SMSList {
   hasMore: boolean;
 }
 
-/**
- * Text-to-speech parameters
- */
-export interface TTSParams {
-  /** Text to convert to speech */
-  text: string;
-  /** Voice ID (e.g., 'en-US-Standard-A') */
-  voice?: string;
-  /** Speech speed (0.5 to 2.0, default: 1.0) */
-  speed?: number;
+export interface ListSMSParams {
+  limit?: number;
+  offset?: number;
+  status?: MessageStatus;
+  direction?: "inbound" | "outbound";
+  search?: string;
 }
 
 /**
- * Parameters for creating a voice call
+ * Parameters for placing a voice call. Give message or audioUrl.
  */
 export interface CreateCallParams {
-  /** Caller phone number (E.164 format) */
-  from: string;
   /** Recipient phone number (E.164 format) */
   to: string;
-  /** Text-to-speech content */
-  tts?: TTSParams;
-  /** URL to audio file to play */
+  /** Caller ID you own */
+  from?: string;
+  /** Text read out to the person */
+  message?: string;
+  /** Audio file to play instead of message */
   audioUrl?: string;
-  /** Whether to record the call */
-  record?: boolean;
-  /** Maximum call duration in seconds */
-  maxDuration?: number;
-  /** Webhook URL for call status updates */
-  webhookUrl?: string;
 }
 
-/**
- * Response from creating a call
- */
 export interface CreateCallResponse {
-  /** Unique call ID */
   id: string;
-  /** Current status */
-  status: "queued" | "ringing" | "in-progress" | "completed" | "failed";
-  /** Timestamp when call was initiated */
+  status: string;
+  to: string;
   createdAt: string;
 }
 
-/**
- * Call object
- */
 export interface Call {
   id: string;
-  from: string;
+  from?: string;
   to: string;
-  status:
-    | "queued"
-    | "ringing"
-    | "in-progress"
-    | "completed"
-    | "failed"
-    | "no-answer"
-    | "busy";
-  duration?: number;
-  recordingUrl?: string;
+  status: MessageStatus;
+  direction: "inbound" | "outbound";
+  duration?: number | null;
+  startedAt?: string | null;
+  endedAt?: string | null;
   createdAt: string;
-  answeredAt?: string;
-  endedAt?: string;
 }
 
-/**
- * Paginated list of calls
- */
 export interface CallList {
   data: Call[];
   total: number;
+  page: number;
   limit: number;
-  offset: number;
   hasMore: boolean;
 }
 
-/**
- * Pagination parameters
- */
-export interface PaginationParams {
+export interface ListCallsParams {
+  page?: number;
   limit?: number;
-  offset?: number;
-}
-
-/**
- * List emails parameters
- */
-export interface ListEmailsParams extends PaginationParams {
-  status?: Email["status"];
-  from?: string;
-  to?: string;
-}
-
-/**
- * List SMS parameters
- */
-export interface ListSMSParams extends PaginationParams {
-  status?: SMS["status"];
-  from?: string;
-  to?: string;
-}
-
-/**
- * List calls parameters
- */
-export interface ListCallsParams extends PaginationParams {
-  status?: Call["status"];
-  from?: string;
-  to?: string;
+  status?: MessageStatus;
+  direction?: "inbound" | "outbound";
+  start?: string;
+  end?: string;
 }

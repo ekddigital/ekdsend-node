@@ -1,5 +1,6 @@
 /**
  * Voice API Resource
+ * Calls live at /calls; cancelling a queued call is DELETE /voice/{id}.
  */
 
 import type { EKDSend } from "../client";
@@ -20,86 +21,42 @@ export class VoiceAPI {
   }
 
   /**
-   * Create a voice call
+   * Place a voice call
    *
    * @example
    * ```typescript
    * const call = await ekdsend.calls.create({
-   *   from: '+1234567890',
-   *   to: '+0987654321',
-   *   tts: {
-   *     text: 'Hello! This is a reminder about your appointment.',
-   *     voice: 'en-US-Standard-A',
-   *   },
+   *   to: '+231770000000',
+   *   message: 'Hello! This is a reminder about your appointment.',
    * });
-   * console.log('Call initiated:', call.id);
+   * console.log('Call queued:', call.id);
    * ```
    */
   async create(params: CreateCallParams): Promise<CreateCallResponse> {
+    if (!params.message && !params.audioUrl) {
+      throw new Error("Either message or audioUrl is required");
+    }
     return this.client.request<CreateCallResponse>("POST", "/calls", params);
   }
 
-  /**
-   * Get a call by ID
-   *
-   * @example
-   * ```typescript
-   * const call = await ekdsend.calls.get('call_123abc');
-   * console.log('Call status:', call.status);
-   * ```
-   */
+  /** Get a call by ID */
   async get(id: string): Promise<Call> {
     return this.client.request<Call>("GET", `/calls/${id}`);
   }
 
-  /**
-   * List calls with optional filters
-   *
-   * @example
-   * ```typescript
-   * const calls = await ekdsend.calls.list({ limit: 50, status: 'completed' });
-   * console.log('Total calls:', calls.total);
-   * ```
-   */
+  /** List calls with optional filters */
   async list(params: ListCallsParams = {}): Promise<CallList> {
-    const path = buildPath("/calls", {
-      limit: params.limit,
-      offset: params.offset,
-      status: params.status,
-      from: params.from,
-      to: params.to,
-    });
-
-    return this.client.request<CallList>("GET", path);
+    const path = buildPath("/calls", { ...params });
+    const res = await this.client.request<{
+      data: Call[];
+      pagination: { page: number; limit: number; total: number; pages: number };
+    }>("GET", path);
+    const { page, limit, total, pages } = res.pagination;
+    return { data: res.data, page, limit, total, hasMore: page < pages };
   }
 
-  /**
-   * End an active call
-   *
-   * @example
-   * ```typescript
-   * await ekdsend.calls.hangup('call_123abc');
-   * ```
-   */
-  async hangup(id: string): Promise<void> {
-    await this.client.request<void>("POST", `/calls/${id}/hangup`);
-  }
-
-  /**
-   * Get call recording URL
-   *
-   * @example
-   * ```typescript
-   * const call = await ekdsend.calls.get('call_123abc');
-   * if (call.recordingUrl) {
-   *   console.log('Recording:', call.recordingUrl);
-   * }
-   * ```
-   */
-  async getRecording(id: string): Promise<{ url: string }> {
-    return this.client.request<{ url: string }>(
-      "GET",
-      `/calls/${id}/recording`
-    );
+  /** Cancel a call that has not been dialled yet */
+  async cancel(id: string): Promise<void> {
+    await this.client.request<unknown>("DELETE", `/voice/${id}`);
   }
 }
